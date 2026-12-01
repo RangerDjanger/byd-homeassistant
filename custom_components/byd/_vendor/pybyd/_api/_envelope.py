@@ -58,6 +58,9 @@ def build_token_outer_envelope(
         "language": config.language,
         "reqTimestamp": req_timestamp,
     }
+    if user_type is not None:
+        # Local patch 2026-12-01 (upstream pyBYD #81): userType must be signed.
+        sign_fields["userType"] = user_type
     sign = sha1_mixed(build_sign_string(sign_fields, sign_key))
 
     outer: dict[str, Any] = {

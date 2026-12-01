@@ -20,7 +20,18 @@ from pybyd.config import BydConfig
 from pybyd.exceptions import BydAuthenticationError
 from pybyd.models.token import AuthToken
 
-_APP_NAME = f"pyBYD+{_pybyd_version}"
+def _clean_app_version(version: str) -> str:
+    """Strip PEP 440 dev/local suffixes so BYD accepts ``appName`` (upstream pyBYD #88).
+
+    Local patch 2026-12-01: BYD rejects ``pyBYD+0.0.69.dev2+g87c38c48b`` with code=1001.
+    """
+    import re
+
+    match = re.match(r"^\d+(?:\.\d+){0,2}", version)
+    return match.group(0) if match else "0.0.0"
+
+
+_APP_NAME = f"pyBYD+{_clean_app_version(_pybyd_version)}"
 
 _logger = logging.getLogger(__name__)
 

@@ -16,7 +16,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from pybyd._api._common import ENDPOINT_NOT_SUPPORTED_CODES, build_inner_base, post_token_json
+from pybyd._api._common import ENDPOINT_NOT_SUPPORTED_CODES, build_inner_base, post_token_json, post_vehicle_json
 from pybyd._transport import Transport
 from pybyd.config import BydConfig
 from pybyd.exceptions import (
@@ -172,7 +172,8 @@ async def _fetch_control_endpoint(
     # means something different (generic rejection) for commands vs data endpoints.
     is_remote = endpoint in _REMOTE_CONTROL_ENDPOINTS
     extra = _REMOTE_CONTROL_EXTRA_CODES if is_remote else _CONTROL_EXTRA_CODES
-    result = await post_token_json(
+    post = post_vehicle_json if is_remote else post_token_json  # local patch 2026-12-01 (pyBYD #81)
+    result = await post(
         endpoint=endpoint,
         config=config,
         session=session,

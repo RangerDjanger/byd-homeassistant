@@ -169,3 +169,77 @@ async def post_token_json(
         )
 
     return decode_respond_data(endpoint=endpoint, response=response, content_key=content_key)
+
+
+# --- Local patch 2026-12-01: port of upstream pyBYD #81 (guest userType) ---
+# Since mid-Nov 2026 BYD answers 1001 on endpoints that reach the car when a
+# guest ("Family and friends") account does not send a signed userType "1".
+# An owner that sends "1" gets 8003. Try the remembered guess, retry once the
+# other way on the "wrong userType" code, and remember what worked.
+USER_TYPE_GUEST = "1"
+GUEST_NOT_DECLARED_CODE = "1001"
+NOT_A_GUEST_CODE = "8003"
+_GUEST_VINS: dict[str, bool] = {}
+_USER_TYPE_SETTLED: set[tuple[str, str]] = set()
+
+
+async def post_vehicle_json(
+    *,
+    endpoint: str,
+    config: BydConfig,
+    session: Session,
+    transport: Transport,
+    inner: dict[str, str],
+    vin: str,
+    now_ms: int | None = None,
+    not_supported_codes: frozenset[str] | None = None,
+    extra_code_map: dict[frozenset[str], type[BydApiError]] | None = None,
+) -> Any:
+    """Post a request that reaches the car, declaring a guest account when needed."""
+    guest = _GUEST_VINS.get(vin, True)
+    try:
+        return await post_token_json(
+            endpoint=endpoint,
+            config=config,
+            session=session,
+            transport=transport,
+            inner=inner,
+            now_ms=now_ms,
+            vin=vin,
+            not_supported_codes=not_supported_codes,
+            extra_code_map=extra_code_map,
+            user_type=USER_TYPE_GUEST if guest else None,
+        )
+    except BydSessionExpiredError:
+        raise
+    except BydApiError as first:
+        wrong_user_type = NOT_A_GUEST_CODE if guest else GUEST_NOT_DECLARED_CODE
+        if first.code != wrong_user_type or (vin, endpoint) in _USER_TYPE_SETTLED:
+            raise
+        retry_ms = int(time.time() * 1000)
+        retry_inner = {**inner, "random": secrets.token_hex(16).upper(), "timeStamp": str(retry_ms)}
+        try:
+            decoded = await post_token_json(
+                endpoint=endpoint,
+                config=config,
+                session=session,
+                transport=transport,
+                inner=retry_inner,
+                now_ms=retry_ms,
+                vin=vin,
+                not_supported_codes=not_supported_codes,
+                extra_code_map=extra_code_map,
+                user_type=None if guest else USER_TYPE_GUEST,
+            )
+        except BydSessionExpiredError:
+            raise
+        except BydApiError as second:
+            refused_both_ways = NOT_A_GUEST_CODE if not guest else GUEST_NOT_DECLARED_CODE
+            if second.code == refused_both_ways:
+                _USER_TYPE_SETTLED.add((vin, endpoint))
+                raise first from None
+            _GUEST_VINS[vin] = not guest
+            raise
+        _GUEST_VINS[vin] = not guest
+        _logger.debug("userType corrected: endpoint=%s guest=%s", endpoint, not guest)
+        return decoded
