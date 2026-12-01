@@ -69,8 +69,11 @@ def render_logo_master(byd, divider, text):
     return img.crop(img.getbbox())
 
 def save_logo(master, base, prefix):
-    bw = 512
-    bh = round(master.height * bw / master.width)
+    # Size by height: the brands/hassfest check wants the *shortest* side of
+    # logo.png in 128-256 px (256-512 for @2x). The trimmed wordmark is wide,
+    # so its height is the shortest side.
+    bh = 128
+    bw = round(master.width * bh / master.height)
     master.resize((bw, bh), Image.LANCZOS).save(os.path.join(base, f"{prefix}.png"))
     master.resize((bw * 2, bh * 2), Image.LANCZOS).save(os.path.join(base, f"{prefix}@2x.png"))
 
@@ -80,6 +83,6 @@ render_icon(512).save(os.path.join(OUT, "icon@2x.png"))
 save_logo(render_logo_master(BLUE, (0xB8, 0xC4, 0xD8), GREY), OUT, "logo")
 # Dark theme: lighter blue + light descriptor for contrast on dark backgrounds.
 save_logo(render_logo_master((0x4D, 0xA6, 0xFF), (0x55, 0x62, 0x7A), (0xE6, 0xEC, 0xF5)), OUT, "dark_logo")
-for f in ("icon.png", "icon@2x.png", "logo.png", "logo@2x.png"):
+for f in ("icon.png", "icon@2x.png", "logo.png", "logo@2x.png", "dark_logo.png", "dark_logo@2x.png"):
     im = Image.open(os.path.join(OUT, f))
     print(f, im.size, im.mode)

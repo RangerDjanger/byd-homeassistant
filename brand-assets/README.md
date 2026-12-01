@@ -13,7 +13,7 @@ needed. Re-copy them there after running `render_brand.py`.
 | `icon.svg`, `logo.svg` | editable vector masters (design source) |
 | `render_brand.py` | regenerates the PNGs below with Pillow (`pip install pillow`) |
 | `custom_integrations/byd/icon.png` (256×256) + `icon@2x.png` (512×512) | square app icon, full-bleed |
-| `custom_integrations/byd/logo.png` (512×120) + `logo@2x.png` (1024×240) | wordmark, light theme |
+| `custom_integrations/byd/logo.png` (547×128) + `logo@2x.png` (1094×256) | wordmark, light theme (sized by height: brands wants the shortest side 128–256 px, 256–512 for @2x) |
 | `custom_integrations/byd/dark_logo.png` + `dark_logo@2x.png` | wordmark, dark theme |
 
 All PNGs are transparent, tightly trimmed, and each `@2x` is an exact 2× of its base — the checks the brands repo enforces.
