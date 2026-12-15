@@ -78,6 +78,10 @@ Remote commands require the control PIN to be verified once per session. This
 happens automatically the first time a command is issued. You can also verify it
 proactively with the `byd.verify_command_access` service.
 
+If the PIN changes, open the integration, choose **Reconfigure** from the entry's
+menu and enter the new one. It is checked with BYD before it is saved. BYD only
+allows a few wrong PINs per day, so confirm the PIN in the BYD app first.
+
 ## Vendored `pybyd`
 
 To avoid an external PyPI dependency, the `pybyd` client is vendored under

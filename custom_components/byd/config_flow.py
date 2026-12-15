@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 from homeassistant.config_entries import (
@@ -14,7 +15,13 @@ from homeassistant.config_entries import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from pybyd import BydAuthenticationError, BydClient, BydConfig, BydError
+from pybyd import (
+    BydAuthenticationError,
+    BydClient,
+    BydConfig,
+    BydControlPasswordError,
+    BydError,
+)
 import voluptuous as vol
 
 from .const import (
@@ -120,6 +127,38 @@ async def _validate_login(hass: HomeAssistant, data: dict[str, Any]) -> None:
         await client.async_close()
 
 
+# The BYD app only accepts a six-digit control PIN. Checking the format locally
+# matters because every wrong PIN sent to BYD uses up one of a few daily attempts.
+_CONTROL_PIN_FORMAT = re.compile(r"[0-9]{6}")
+
+# BYD control-PIN error codes mapped to the form errors in strings.json.
+_CONTROL_PIN_ERRORS = {
+    "5005": "invalid_pin",
+    "5006": "pin_locked",
+    "5011": "pin_not_set",
+}
+
+
+async def _validate_control_pin(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    """Check the control PIN with BYD for each vehicle. Raises on failure."""
+    config = BydConfig(
+        username=data[CONF_USERNAME],
+        password=data[CONF_PASSWORD],
+        control_pin=data[CONF_CONTROL_PIN],
+        country_code=data.get(CONF_COUNTRY_CODE) or DEFAULT_COUNTRY_CODE,
+        base_url=data.get(CONF_BASE_URL) or DEFAULT_BASE_URL,
+        mqtt_enabled=False,
+    )
+    client = BydClient(config, session=async_get_clientsession(hass))
+    try:
+        await client.async_start()
+        await client.login()
+        for vehicle in await client.get_vehicles():
+            await client.verify_command_access(vehicle.vin)
+    finally:
+        await client.async_close()
+
+
 class BydConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for BYD."""
 
@@ -191,6 +230,44 @@ class BydConfigFlow(ConfigFlow, domain=DOMAIN):
                     vol.Optional(CONF_CONTROL_PIN): _PASSWORD_SELECTOR,
                 }
             ),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the control PIN of an existing entry."""
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+
+        if user_input is not None:
+            pin = user_input[CONF_CONTROL_PIN].strip()
+            if not _CONTROL_PIN_FORMAT.fullmatch(pin):
+                errors[CONF_CONTROL_PIN] = "invalid_pin_format"
+            else:
+                try:
+                    await _validate_control_pin(
+                        self.hass, {**entry.data, CONF_CONTROL_PIN: pin}
+                    )
+                except BydAuthenticationError:
+                    errors["base"] = "invalid_auth"
+                except BydControlPasswordError as err:
+                    errors[CONF_CONTROL_PIN] = _CONTROL_PIN_ERRORS.get(
+                        str(err.code), "invalid_pin"
+                    )
+                except BydError:
+                    errors["base"] = "cannot_connect"
+                except Exception:  # noqa: BLE001
+                    _LOGGER.exception("Unexpected error while checking the BYD control PIN")
+                    errors["base"] = "unknown"
+                else:
+                    return self.async_update_reload_and_abort(
+                        entry, data_updates={CONF_CONTROL_PIN: pin}
+                    )
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema({vol.Required(CONF_CONTROL_PIN): _PASSWORD_SELECTOR}),
             errors=errors,
         )
 

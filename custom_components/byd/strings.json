@@ -24,16 +24,31 @@
           "password": "Password",
           "control_pin": "Control PIN"
         }
+      },
+      "reconfigure": {
+        "title": "Change the control PIN",
+        "description": "Enter the six-digit control PIN of the BYD account this integration signs in with. The PIN is checked with BYD before it is saved. BYD only allows a few wrong attempts per day, so confirm it works in the BYD app first.",
+        "data": {
+          "control_pin": "Control PIN"
+        },
+        "data_description": {
+          "control_pin": "The PIN used for remote commands (lock, climate, etc.), not your BYD password."
+        }
       }
     },
     "error": {
       "invalid_auth": "Invalid username or password.",
       "cannot_connect": "Failed to connect to the BYD service.",
+      "invalid_pin": "BYD rejected this control PIN. It was not saved.",
+      "invalid_pin_format": "The control PIN must be exactly six digits. It was not sent to BYD.",
+      "pin_locked": "BYD has locked remote control for today after too many wrong PINs. Try again tomorrow.",
+      "pin_not_set": "No control PIN is set on this BYD account. Set one in the BYD app first.",
       "unknown": "Unexpected error."
     },
     "abort": {
       "already_configured": "This BYD account is already configured.",
-      "reauth_successful": "Re-authentication was successful."
+      "reauth_successful": "Re-authentication was successful.",
+      "reconfigure_successful": "The control PIN was saved."
     }
   },
   "options": {
