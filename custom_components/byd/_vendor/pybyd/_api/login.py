@@ -15,23 +15,12 @@ from typing import Any
 from pybyd._crypto.aes import aes_decrypt_utf8, aes_encrypt_hex
 from pybyd._crypto.hashing import compute_checkcode, md5_hex, pwd_login_key, sha1_mixed
 from pybyd._crypto.signing import build_sign_string
-from pybyd._version import __version__ as _pybyd_version
 from pybyd.config import BydConfig
 from pybyd.exceptions import BydAuthenticationError
 from pybyd.models.token import AuthToken
 
-def _clean_app_version(version: str) -> str:
-    """Strip PEP 440 dev/local suffixes so BYD accepts ``appName`` (upstream pyBYD #88).
-
-    Local patch 2026-12-01: BYD rejects ``pyBYD+0.0.69.dev2+g87c38c48b`` with code=1001.
-    """
-    import re
-
-    match = re.match(r"^\d+(?:\.\d+){0,2}", version)
-    return match.group(0) if match else "0.0.0"
-
-
-_APP_NAME = f"pyBYD+{_clean_app_version(_pybyd_version)}"
+# Local patch 2026-12-25, from upstream pyBYD 0780ed279 (#125): the login no longer sends ``appName``.
+# Since 24 Dec 2026 BYD answers code=1033 "Network busy" to any login that carries it.
 
 _logger = logging.getLogger(__name__)
 
@@ -95,7 +84,6 @@ def build_login_request(config: BydConfig, now_ms: int) -> dict[str, Any]:
     password_md5 = md5_hex(config.password)
     sign_fields: dict[str, str] = {
         **inner,
-        "appName": _APP_NAME,
         "countryCode": config.country_code,
         "functionType": "pwdLogin",
         "identifier": config.username,
@@ -106,7 +94,6 @@ def build_login_request(config: BydConfig, now_ms: int) -> dict[str, Any]:
     sign = sha1_mixed(build_sign_string(sign_fields, password_md5))
 
     outer: dict[str, Any] = {
-        "appName": _APP_NAME,
         "countryCode": config.country_code,
         "encryData": encry_data,
         "functionType": "pwdLogin",
